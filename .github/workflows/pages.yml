@@ -2,6 +2,7 @@ name: Regression dashboard
 on:
   push:
     branches: [main]
+  public:
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: test -n "$VITE_API_URL" && npm run build
+      - run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
       - uses: actions/upload-pages-artifact@v3

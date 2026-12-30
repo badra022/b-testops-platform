@@ -17,6 +17,8 @@ Run `npm test` for isolated health and API checks and `npm run build` for TypeSc
 
 ## Production setup
 
+Without VITE_API_URL the production build displays a read-only demo using bundled mock data. Enable GitHub Actions as the Pages source and run the Regression dashboard workflow. Set VITE_API_URL and rebuild to enable authentication and shared settings.
+
 - Provision Neon PostgreSQL. Use a pooled TLS DATABASE_URL with table creation rights for initial startup. Deploy the API folder with the project root on Vercel using Node 24. The Vercel entry point never enables demo auth.
 - Create a GitHub OAuth app with the Pages homepage and callback `https://YOUR-API/api/callback`. Set GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, DATABASE_URL, SESSION_SECRET (at least 32 random bytes), FRONTEND_URL (exact Pages URL including project path and trailing slash) and GITHUB_ADMIN_ID (trusted numeric GitHub user ID) only on Vercel. Anyone signing in becomes a Viewer unless assigned. The administrator assigns people after their first login. Sessions expire after eight hours.
 - Enable Pages from GitHub Actions. Set repository variable VITE_API_URL to `https://YOUR-API/api` without a trailing slash. Push to main or trigger the Pages workflow. Keep the frontend origin trusted. Pages sites on the same host share an origin. Mock fixtures ship publicly in the bundle.

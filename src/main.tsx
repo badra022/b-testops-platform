@@ -19,6 +19,7 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import data from "./runs.json";
 import {
+  defaults,
   counts,
   labels,
   latest,
@@ -26,9 +27,10 @@ import {
   type Rules,
   type Run,
 } from "./health";
+const preview = import.meta.env.PROD && !import.meta.env.VITE_API_URL;
 const api = import.meta.env.VITE_API_URL || "/api";
 const session = new URLSearchParams(location.hash.slice(1)).get("session");
-if (session) {
+if (!preview && session) {
   sessionStorage.setItem("token", session);
   history.replaceState(null, "", location.pathname);
 }
@@ -46,12 +48,22 @@ type Dashboard = {
   owners: { project: string; uid: string }[];
   rules: Record<string, Rules>;
 };
+const demo: Dashboard = {
+  anchor: Date.now(),
+  login: "Public demo",
+  uid: "guest",
+  admin: false,
+  members: [],
+  owners: [],
+  rules: { org: defaults },
+};
 const unique = (a: string[]) => [...new Set(a)];
 function App() {
   const [token, setToken] = useState(sessionStorage.getItem("token") || "");
   const [env, setEnv] = useState("Staging"),
-    [info, setInfo] = useState<Dashboard>(),
+    [account, setInfo] = useState<Dashboard>(),
     [error, setError] = useState("");
+  const info = preview ? demo : account;
   const [search, setSearch] = useState(""),
     [filters, setFilters] = useState<string[]>([]),
     [editing, setEditing] = useState("");
@@ -79,7 +91,7 @@ function App() {
     return response.json();
   }
   useEffect(() => {
-    if (!token) return;
+    if (preview || !token) return;
     let active = true;
     async function load() {
       try {
@@ -108,7 +120,7 @@ function App() {
       B TestOps
     </div>
   );
-  if (!token)
+  if (!preview && !token)
     return (
       <main className="login">
         <article>
@@ -223,9 +235,11 @@ function App() {
             <small>{role}</small>
           </span>
         </div>
-        <button aria-label="Sign out" onClick={() => login("")}>
-          <LogOut />
-        </button>
+        {!preview && (
+          <button aria-label="Sign out" onClick={() => login("")}>
+            <LogOut />
+          </button>
+        )}
       </header>
       <main>
         <div className="row wrap">
@@ -233,6 +247,7 @@ function App() {
             <h1>Regression health</h1>
             <p>
               Latest completed runs across {all.length} projects · Mock data
+              {preview && " · Read-only demo"}
             </p>
           </div>
           {admin && (
