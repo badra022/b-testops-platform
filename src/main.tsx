@@ -1,3 +1,4 @@
+import { startLogin, completeLogin } from "./signin";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -29,11 +30,7 @@ import {
 } from "./health";
 const preview = import.meta.env.PROD && !import.meta.env.VITE_API_URL;
 const api = import.meta.env.VITE_API_URL || "/api";
-const session = new URLSearchParams(location.hash.slice(1)).get("session");
-if (!preview && session) {
-  sessionStorage.setItem("token", session);
-  history.replaceState(null, "", location.pathname);
-}
+const tokenKey = "b-testops:session";
 const runsAt = (anchor: number) =>
   data.map((r) => ({
     ...r,
@@ -59,7 +56,9 @@ const demo: Dashboard = {
 };
 const unique = (a: string[]) => [...new Set(a)];
 function App() {
-  const [token, setToken] = useState(sessionStorage.getItem("token") || "");
+  const [token, setToken] = useState(
+    preview ? "" : sessionStorage.getItem(tokenKey) || "",
+  );
   const [env, setEnv] = useState("Staging"),
     [account, setInfo] = useState<Dashboard>(),
     [error, setError] = useState("");
@@ -70,11 +69,31 @@ function App() {
   const [now, setNow] = useState(Date.now()),
     [refresh, setRefresh] = useState(0);
   function login(value: string) {
-    sessionStorage.setItem("token", value);
+    sessionStorage.setItem(tokenKey, value);
     setInfo(undefined);
     setToken(value);
     setEditing("");
     setError("");
+  }
+  useEffect(() => {
+    if (preview || import.meta.env.DEV) return;
+    completeLogin(api)
+      .then((value) => {
+        if (value) login(value);
+      })
+      .catch(() => setError("Sign-in canceled or expired. Try again."));
+  }, []);
+  async function logout() {
+    login("");
+    try {
+      const res = await fetch(api + "/logout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!res.ok && res.status !== 401) throw Error();
+    } catch {
+      setError("Signed out locally. Could not confirm server sign-out.");
+    }
   }
   async function request(path: string, body?: unknown) {
     const response = await fetch(api + path, {
@@ -152,9 +171,16 @@ function App() {
               ))}
             </>
           ) : (
-            <a className="primary" href={api + "/login"}>
+            <button
+              className="primary"
+              onClick={() =>
+                startLogin(api).catch(() =>
+                  setError("Allow browser storage to sign in."),
+                )
+              }
+            >
               Sign in with GitHub <ArrowUpRight />
-            </a>
+            </button>
           )}
           <p role="alert">{error}</p>
         </article>
@@ -163,8 +189,7 @@ function App() {
   if (!info)
     return (
       <main>
-        {error || "Loading results…"}{" "}
-        <button onClick={() => login("")}>Sign out</button>
+        {error || "Loading results…"} <button onClick={logout}>Sign out</button>
       </main>
     );
   const { admin, uid, owners, rules } = info;
@@ -236,7 +261,7 @@ function App() {
           </span>
         </div>
         {!preview && (
-          <button aria-label="Sign out" onClick={() => login("")}>
+          <button aria-label="Sign out" onClick={logout}>
             <LogOut />
           </button>
         )}
@@ -538,7 +563,7 @@ function Editor({
                     update({ uid: m.uid, grant: e.target.checked }, true)
                   }
                 />
-                {m.login}
+                {m.login} · GitHub ID {m.uid}
               </label>
             ))}
         </fieldset>
