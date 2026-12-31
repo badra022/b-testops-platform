@@ -13,6 +13,20 @@ export default {
       connectionTimeoutMillis: 8000,
       idleTimeoutMillis: 10000,
     });
+    if (!process.env.GITHUB_CLIENT_ID || !process.env.GITHUB_CLIENT_SECRET) {
+      // Keep every protected route closed while OAuth setup is pending.
+      if (new URL(req.url).pathname !== "/api/health")
+        return new Response("Sign-in not configured", { status: 503 });
+      try {
+        await pool.query("SELECT 1");
+        return Response.json(
+          { ready: false, database: "connected", mode: "awaiting-oauth" },
+          { status: 503, headers: { "Cache-Control": "no-store" } },
+        );
+      } catch {
+        return new Response("Database unavailable", { status: 503 });
+      }
+    }
     app ??= createApp(drizzle(pool)).catch((error) => {
       app = undefined;
       throw error;
