@@ -25,7 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || (github.repository == 'badra022/b-testops-platform' && 'https://b-testops-platform.vercel.app/api') || '' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
